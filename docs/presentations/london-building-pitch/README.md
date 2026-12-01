@@ -1,6 +1,6 @@
 # Team presentation
 
-This is the nine-slide Virtual-Victorian-presentation.html supplied by the team, preserved unchanged with its embedded fonts, artwork, animations and existing speaker notes. It replaces the older London pitch deck as the current presentation.
+This is the nine-slide Virtual-Victorian-presentation.html supplied by the team, with embedded fonts, artwork, animations and speaker notes. Slides 4 and 6 now use current street/model screenshots and updated notes. It replaces the older London pitch deck as the current presentation.
 
 [Open the hosted presentation](https://virtual-victorian-review.ralstone2005.chatgpt.site/presentation/) or download index.html and open it directly in Chrome. It has no external asset dependencies.
 

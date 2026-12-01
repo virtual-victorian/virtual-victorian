@@ -2,6 +2,8 @@
 
 Heritage Project: a virtual reconstruction of Victorian-era downtown Bromley.
 
-## Presentations
+## Presentation and street
 
-- [London building pitch deck](docs/presentations/london-building-pitch/) — November 10, 2026 update; includes the HTML slides, local fonts and images, PDF, and speaker notes. Download and open the HTML locally, or view the PDF on GitHub.
+- [Team presentation](docs/presentations/london-building-pitch/) — the supplied nine-slide HTML deck with embedded assets and its existing notes.
+- [Open the presentation](https://virtual-victorian-review.ralstone2005.chatgpt.site/presentation/).
+- [Walk the refined street](https://virtual-victorian-review.ralstone2005.chatgpt.site/?demo=1&refined=1&focus=street&dusk=0). Click Enable ambient sound for audio.

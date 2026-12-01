@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virtual Victorian</title>
+<style>
+/* Victorian survey-map look: paper, ink, a double-ruled map frame, and red survey ink for annotations. */
+@font-face{font-family:"Geist";src:url(fonts/geist-sans-latin-400-normal.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"Geist";src:url(fonts/geist-sans-latin-500-normal.woff2) format("woff2");font-weight:500}
+@font-face{font-family:"Geist";src:url(fonts/geist-sans-latin-600-normal.woff2) format("woff2");font-weight:600}
+@font-face{font-family:"Geist";src:url(fonts/geist-sans-latin-800-normal.woff2) format("woff2");font-weight:800}
+@font-face{font-family:"Geist Mono";src:url(fonts/geist-mono-latin-400-normal.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"Kalam";src:url(fonts/kalam-latin-400-normal.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"Kalam";src:url(fonts/kalam-latin-700-normal.woff2) format("woff2");font-weight:700}
+:root{
+  --page:#F2EAD6; --card:#F8F2E3; --ink:#2B2118; --muted:#6A5C48; --faint:#9C8E73; --line:#CDBF9F; --hover:#EBE0C6;
+  --good:#5B7B45; --good-bg:#E4E9D3; --pen:#A3392A; --pen-bg:#F4D9D1; --warn:#A6781E; --warn-bg:#F1E2B8; --blue:#3C6A8A; --blue-bg:#DDE7EB;
+  --brick:#a8503a; --roof:#7c3a2b;
+  --serif:"Baskerville","Baskerville Old Face","Georgia","Times New Roman",serif;
+  --sans:"Geist",system-ui,-apple-system,sans-serif; --mono:"Geist Mono",ui-monospace,Menlo,monospace; --hand:var(--serif);
+  --ease:cubic-bezier(.22,.8,.22,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1b1c1f;overflow:hidden}
+body{font-family:var(--serif);color:var(--ink);-webkit-font-smoothing:antialiased;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#deck{width:1920px;height:1080px;position:absolute;left:50%;top:50%;transform-origin:center;background:var(--page);overflow:hidden;counter-reset:sheet}
+
+.slide{counter-increment:sheet;position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .5s var(--ease),visibility 0s .5s;background:var(--page)}
+.slide.active{opacity:1;visibility:visible;transition:opacity .5s var(--ease),visibility 0s}
+.slide[data-owner]::after{content:"Owner \00B7  " attr(data-owner);position:absolute;right:96px;top:70px;font:500 22px var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--muted);max-width:900px;text-align:right}
+.cover{position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(90deg,transparent 0 119px,rgba(110,90,55,.10) 119px 120px),repeating-linear-gradient(180deg,transparent 0 119px,rgba(110,90,55,.10) 119px 120px)}
+.cover::before{content:"";position:absolute;inset:30px;border:4px solid var(--ink)}
+.cover::after{content:"";position:absolute;inset:42px;border:1px solid var(--ink)}
+.pg{position:absolute;left:96px;top:70px;font:500 24px var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--pen)}
+.pg::before{content:"Sheet " counter(sheet) " \00B7  "}
+.body{position:absolute;left:200px;right:140px;top:200px;bottom:80px}
+h1,h2{margin:0;font-family:var(--serif);font-weight:700;letter-spacing:-.012em;line-height:1.08}
+h2{font-size:68px;max-width:1520px}
+.sub{font-size:32px;line-height:1.45;color:var(--muted);margin:22px 0 0;max-width:1300px}
+code,.mono{font-family:var(--mono);font-size:.82em}
+.hand{font-family:var(--hand);color:var(--pen)}
+
+/* reveal steps */
+.st{opacity:0;transform:translateY(14px);transition:opacity .55s var(--ease),transform .65s var(--ease)}
+.st.shown{opacity:1;transform:none}
+.st.fade{transform:none}
+.draw{fill:none;stroke:var(--pen);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:0;transition:stroke-dashoffset .9s var(--ease),opacity .2s}
+.draw.shown{stroke-dashoffset:0;opacity:1}
+
+/* title + ask: the whole slide is the notebook cover */
+.s-title .body,.s-ask .body{top:300px}
+.s-title h1{font-size:136px;letter-spacing:-.02em}
+.rose{position:absolute;right:110px;top:230px;width:400px;height:415px}
+@keyframes roseIn{from{opacity:0;transform:rotate(-70deg) scale(.86)}to{opacity:1;transform:none}}
+.slide.active .rose{animation:roseIn 1.9s var(--ease) both}
+.course{font:500 26px var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--muted);margin:0 0 24px}
+.tagline{font-size:46px;font-style:italic;line-height:1.3;color:var(--muted);margin-top:28px;max-width:1050px}
+.names{position:absolute;left:200px;bottom:110px;font-size:32px;font-weight:700;line-height:1.6}
+.names span{display:block;color:var(--muted);font-weight:400;font-size:27px;font-style:italic}
+.stamp{position:absolute;right:240px;top:770px;font:italic 400 50px/1.15 var(--hand);color:var(--pen);text-align:center;width:400px}
+
+/* cards in columns */
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:64px;margin-top:100px}
+.col .n{font:italic 400 112px/1 var(--hand);color:var(--pen)}
+.col h3{font-size:50px;font-weight:700;letter-spacing:-.015em;margin:18px 0 14px;line-height:1.15}
+.col p{font-size:34px;line-height:1.45;color:var(--muted);margin:0}
+.foot{position:absolute;left:0;bottom:10px;font:italic 400 52px var(--hand);color:var(--pen);transform:rotate(-1.5deg)}
+
+/* terrace */
+.terrace{position:absolute;left:0;bottom:0;width:1580px;height:500px}
+
+/* pipeline cards */
+.pipe{display:flex;align-items:stretch;margin-top:80px}
+.pc{width:270px;border:1.5px solid var(--ink);border-radius:3px;background:var(--card);box-shadow:inset 0 0 0 5px var(--card),inset 0 0 0 6px var(--line);padding:38px 30px;min-height:560px;display:flex;flex-direction:column}
+.pc .n{font:italic 400 84px/1 var(--hand);color:var(--pen)}
+.pc h3{font-size:50px;font-weight:700;letter-spacing:-.02em;margin:14px 0 12px}
+.pc p{font-size:31px;line-height:1.4;color:var(--muted);margin:0}
+.pc .tag{margin-top:auto;font:italic 400 38px var(--hand);color:var(--pen)}
+.pc.people{background:var(--hover)}
+.pc.mine{background:var(--pen-bg);border:2.5px dashed var(--pen);box-shadow:none}
+.arr{width:57px;display:flex;align-items:center;justify-content:center;font:400 44px var(--sans);color:var(--faint)}
+
+/* my piece */
+.two{display:grid;grid-template-columns:1fr 580px;gap:100px;margin-top:70px;align-items:start}
+.lst{list-style:none;margin:0;padding:0}
+.lst li{position:relative;font-size:46px;line-height:1.3;padding-left:96px;margin-bottom:56px}
+.lst li i{position:absolute;left:0;top:-6px;font:italic 400 76px/1 var(--hand);color:var(--pen);font-style:normal}
+.chain{display:flex;flex-direction:column;align-items:center}
+.cn{width:560px;text-align:center;font-size:40px;font-weight:600;border:1.5px solid var(--ink);border-radius:3px;background:var(--card);box-shadow:inset 0 0 0 5px var(--card),inset 0 0 0 6px var(--line);padding:16px 0}
+.cn.hot{border-color:var(--pen);background:var(--pen-bg);color:var(--pen);font-weight:700;box-shadow:none}
+.cd{width:4px;height:34px;margin:0;background:repeating-linear-gradient(180deg,var(--ink) 0 8px,transparent 8px 16px);animation:cflow .9s linear infinite}
+@keyframes cflow{to{background-position:0 16px}}
+
+/* loop diagram */
+.legend{display:flex;gap:30px;font:500 20px var(--sans);letter-spacing:.06em;color:var(--muted);margin-top:18px}
+.legend i{display:inline-block;width:16px;height:16px;border-radius:4px;margin-right:8px;vertical-align:-2px;border:1.5px solid}
+#loop{position:absolute;left:0;top:150px;width:1580px;height:700px;overflow:visible}
+#loop .t1{font:700 33px var(--serif);fill:var(--ink)}
+#loop .t2{font:400 24px var(--serif);fill:var(--muted)}
+#loop .t3{font:400 19px var(--mono);fill:var(--muted)}
+#loop .k-ai rect{fill:var(--blue-bg);stroke:var(--blue);stroke-width:2}
+#loop .k-code rect{fill:var(--good-bg);stroke:var(--good);stroke-width:2}
+#loop .k-data rect{fill:var(--warn-bg);stroke:var(--warn);stroke-width:2}
+#loop .k-me rect{fill:var(--pen-bg);stroke:var(--pen);stroke-width:2.5;stroke-dasharray:8 6}
+#loop .k-off rect{fill:none;stroke:var(--faint);stroke-width:2;stroke-dasharray:5 5}
+#loop .edge{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round}
+#loop .loopedge{fill:none;stroke:var(--pen);stroke-width:4;stroke-linecap:round;stroke-dasharray:10 10;animation:flow 1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-20}}
+#loop .note{font:italic 400 36px var(--hand);fill:var(--pen)}
+
+/* screenshots */
+.frames{display:grid;grid-template-columns:760px 760px;gap:70px;margin-top:44px}
+.lab{font:500 22px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:22px}
+.frame{position:relative;width:760px;height:428px;border:1.5px solid var(--ink);overflow:hidden;background:var(--card);box-shadow:0 0 0 7px var(--page),0 0 0 8px var(--ink)}
+.frame img,.frame svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.frame img{object-fit:cover;object-position:42% 50%}
+.cap{font:italic 400 40px/1.15 var(--hand);color:var(--pen);margin-top:20px;min-height:100px}
+
+/* tools */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin-top:56px}
+.tc{border:1.5px solid var(--ink);border-radius:3px;background:var(--card);box-shadow:inset 0 0 0 5px var(--card),inset 0 0 0 6px var(--line);padding:38px 38px 32px;min-height:300px}
+.tc .dot{display:inline-block;width:18px;height:18px;border-radius:50%;margin-right:12px;vertical-align:2px}
+.tc h3{font-size:38px;font-weight:700;letter-spacing:-.01em;margin:0 0 14px;line-height:1.15}
+.tc p{font-size:27px;line-height:1.4;color:var(--muted);margin:0}
+.tc .m{font:400 21px var(--mono);color:var(--faint);margin-top:16px}
+
+/* trust */
+.rec{border:1.5px solid var(--ink);border-radius:3px;background:var(--card);box-shadow:inset 0 0 0 5px var(--card),inset 0 0 0 6px var(--line);padding:48px 52px 120px;position:relative}
+.rec .f{display:flex;align-items:baseline;gap:20px;font-size:38px;margin-bottom:40px}
+.rec .f b{width:200px;color:var(--muted);font-weight:600}
+.rec .f i{flex:1;border-bottom:3px solid var(--line);height:30px}
+.rec .low{position:absolute;right:34px;bottom:26px;font:italic 400 42px var(--hand);color:var(--pen);transform:rotate(-4deg);border:3px solid var(--pen);border-radius:10px;padding:2px 20px}
+
+/* timeline */
+.tl{display:grid;grid-template-columns:repeat(4,1fr);gap:34px;margin-top:70px}
+.tl .w{border:1.5px solid var(--ink);border-radius:3px;background:var(--card);box-shadow:inset 0 0 0 5px var(--card),inset 0 0 0 6px var(--line);padding:46px 40px;min-height:560px}
+.tl .w.now{background:var(--hover)}
+.tl .w b{display:block;font:italic 400 54px var(--hand);color:var(--pen);margin-bottom:10px}
+.tl .w h3{font-size:54px;font-weight:700;letter-spacing:-.01em;margin:0 0 18px;line-height:1.1}
+.tl .w p{font-size:34px;line-height:1.4;color:var(--muted);margin:0}
+
+/* ask */
+.askline{font-size:92px;font-weight:700;letter-spacing:-.02em;line-height:1.1;max-width:1500px;position:relative}
+.askline u{text-decoration:none;position:relative;white-space:nowrap}
+.asksub{font-size:58px;font-style:italic;color:var(--muted);margin:54px 0 0;max-width:1500px}
+.askline svg{position:absolute;left:-10px;bottom:-34px;width:calc(100% + 20px);height:46px;overflow:visible}
+
+
+/* on-screen controls (outside the scaled deck) */
+#ui{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:9px 10px;background:#F8F2E3;color:#2B2118;border:1.5px solid #2B2118;border-radius:4px;box-shadow:0 0 0 4px #F8F2E3,0 0 0 5px #2B2118,0 12px 34px rgba(0,0,0,.45);font:500 16px/1 "Geist",system-ui,sans-serif;z-index:50;transition:opacity .45s}
+#ui.hide{opacity:0;pointer-events:none}
+#ui button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:3px;padding:10px 14px;cursor:pointer;letter-spacing:.02em}
+#ui button:hover{background:#EBE0C6;border-color:#CDBF9F}
+#ui button:focus-visible{outline:2px solid #A3392A;outline-offset:1px}
+#ui button.primary{background:#2B2118;color:#F8F2E3}
+#ui button.primary:hover{background:#A3392A;border-color:#A3392A}
+#pos{min-width:104px;text-align:center;font:400 15px "Geist Mono",ui-monospace,monospace;color:#6A5C48;padding:0 6px}
+#ui .sep{width:1px;height:26px;background:#CDBF9F;margin:0 6px}
+#menu{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);width:min(560px,92vw);max-height:70vh;overflow:auto;background:#F8F2E3;color:#2B2118;border:1.5px solid #2B2118;border-radius:4px;box-shadow:0 0 0 4px #F8F2E3,0 0 0 5px #2B2118,0 16px 40px rgba(0,0,0,.5);padding:8px;z-index:60;font:400 18px/1.2 "Baskerville","Georgia",serif}
+#menu[hidden]{display:none}
+#menu button{display:flex;gap:16px;width:100%;text-align:left;font:inherit;color:inherit;background:transparent;border:0;border-radius:3px;padding:11px 12px;cursor:pointer}
+#menu button:hover,#menu button.cur{background:#EBE0C6}
+#menu button b{font:500 14px "Geist Mono",ui-monospace,monospace;color:#A3392A;width:26px;flex:none;padding-top:3px}
+body.idle{cursor:none}
+@media print{#ui,#menu{display:none!important}.rose,.slide.active .rose{animation:none!important;opacity:1!important;transform:none!important}}
+
+@media print{
+  @page{size:1920px 1080px;margin:0}
+  html,body{overflow:visible;height:auto;background:#fff}
+  #deck{position:static;transform:none!important;width:1920px;height:auto;overflow:visible}
+  .slide{position:relative;width:1920px;height:1080px;opacity:1!important;visibility:visible!important;break-after:page;page-break-after:always;overflow:hidden}
+  .slide:last-child{break-after:auto;page-break-after:auto}
+  .st{opacity:1!important;transform:none!important}
+  .draw{stroke-dashoffset:0!important;opacity:1!important}
+  .pier{display:none!important}
+}
+</style>
+</head>
+<body>
+<div id="deck">
+
+<!-- 1 TITLE -->
+<section class="slide s-title" data-owner="Biruktayit">
+  <div class="cover"></div>
+  <div class="body">
+    <p class="course">CPSC 403 · Round 2 project pitch · Nov 3, 2026</p>
+    <h1>Virtual Victorian</h1>
+    <p class="tagline">Walk a Victorian London suburb in a VR headset, built from a historian's map</p>
+  </div>
+  <svg class="rose" viewBox="-300 -310 600 620" aria-hidden="true"><circle r="240" fill="none" stroke="#2B2118" stroke-width="4"/><circle r="232" fill="none" stroke="#2B2118" stroke-width="1.2"/><circle r="212" fill="#F8F2E3" stroke="#2B2118" stroke-width="2"/><line x1="0.0" y1="-208.0" x2="0.0" y2="-231.0" stroke="#2B2118" stroke-width="3"/><line x1="19.1" y1="-218.2" x2="20.1" y2="-230.1" stroke="#2B2118" stroke-width="1"/><line x1="38.0" y1="-215.7" x2="40.1" y2="-227.5" stroke="#2B2118" stroke-width="1"/><line x1="55.4" y1="-206.7" x2="59.8" y2="-223.1" stroke="#2B2118" stroke-width="1.8"/><line x1="74.9" y1="-205.8" x2="79.0" y2="-217.1" stroke="#2B2118" stroke-width="1"/><line x1="92.6" y1="-198.5" x2="97.6" y2="-209.4" stroke="#2B2118" stroke-width="1"/><line x1="107.0" y1="-185.3" x2="115.5" y2="-200.1" stroke="#2B2118" stroke-width="1.8"/><line x1="125.6" y1="-179.4" x2="132.5" y2="-189.2" stroke="#2B2118" stroke-width="1"/><line x1="140.8" y1="-167.8" x2="148.5" y2="-177.0" stroke="#2B2118" stroke-width="1"/><line x1="147.1" y1="-147.1" x2="163.3" y2="-163.3" stroke="#2B2118" stroke-width="3"/><line x1="167.8" y1="-140.8" x2="177.0" y2="-148.5" stroke="#2B2118" stroke-width="1"/><line x1="179.4" y1="-125.6" x2="189.2" y2="-132.5" stroke="#2B2118" stroke-width="1"/><line x1="185.3" y1="-107.0" x2="200.1" y2="-115.5" stroke="#2B2118" stroke-width="1.8"/><line x1="198.5" y1="-92.6" x2="209.4" y2="-97.6" stroke="#2B2118" stroke-width="1"/><line x1="205.8" y1="-74.9" x2="217.1" y2="-79.0" stroke="#2B2118" stroke-width="1"/><line x1="206.7" y1="-55.4" x2="223.1" y2="-59.8" stroke="#2B2118" stroke-width="1.8"/><line x1="215.7" y1="-38.0" x2="227.5" y2="-40.1" stroke="#2B2118" stroke-width="1"/><line x1="218.2" y1="-19.1" x2="230.1" y2="-20.1" stroke="#2B2118" stroke-width="1"/><line x1="208.0" y1="-0.0" x2="231.0" y2="-0.0" stroke="#2B2118" stroke-width="3"/><line x1="218.2" y1="19.1" x2="230.1" y2="20.1" stroke="#2B2118" stroke-width="1"/><line x1="215.7" y1="38.0" x2="227.5" y2="40.1" stroke="#2B2118" stroke-width="1"/><line x1="206.7" y1="55.4" x2="223.1" y2="59.8" stroke="#2B2118" stroke-width="1.8"/><line x1="205.8" y1="74.9" x2="217.1" y2="79.0" stroke="#2B2118" stroke-width="1"/><line x1="198.5" y1="92.6" x2="209.4" y2="97.6" stroke="#2B2118" stroke-width="1"/><line x1="185.3" y1="107.0" x2="200.1" y2="115.5" stroke="#2B2118" stroke-width="1.8"/><line x1="179.4" y1="125.6" x2="189.2" y2="132.5" stroke="#2B2118" stroke-width="1"/><line x1="167.8" y1="140.8" x2="177.0" y2="148.5" stroke="#2B2118" stroke-width="1"/><line x1="147.1" y1="147.1" x2="163.3" y2="163.3" stroke="#2B2118" stroke-width="3"/><line x1="140.8" y1="167.8" x2="148.5" y2="177.0" stroke="#2B2118" stroke-width="1"/><line x1="125.6" y1="179.4" x2="132.5" y2="189.2" stroke="#2B2118" stroke-width="1"/><line x1="107.0" y1="185.3" x2="115.5" y2="200.1" stroke="#2B2118" stroke-width="1.8"/><line x1="92.6" y1="198.5" x2="97.6" y2="209.4" stroke="#2B2118" stroke-width="1"/><line x1="74.9" y1="205.8" x2="79.0" y2="217.1" stroke="#2B2118" stroke-width="1"/><line x1="55.4" y1="206.7" x2="59.8" y2="223.1" stroke="#2B2118" stroke-width="1.8"/><line x1="38.0" y1="215.7" x2="40.1" y2="227.5" stroke="#2B2118" stroke-width="1"/><line x1="19.1" y1="218.2" x2="20.1" y2="230.1" stroke="#2B2118" stroke-width="1"/><line x1="0.0" y1="208.0" x2="0.0" y2="231.0" stroke="#2B2118" stroke-width="3"/><line x1="-19.1" y1="218.2" x2="-20.1" y2="230.1" stroke="#2B2118" stroke-width="1"/><line x1="-38.0" y1="215.7" x2="-40.1" y2="227.5" stroke="#2B2118" stroke-width="1"/><line x1="-55.4" y1="206.7" x2="-59.8" y2="223.1" stroke="#2B2118" stroke-width="1.8"/><line x1="-74.9" y1="205.8" x2="-79.0" y2="217.1" stroke="#2B2118" stroke-width="1"/><line x1="-92.6" y1="198.5" x2="-97.6" y2="209.4" stroke="#2B2118" stroke-width="1"/><line x1="-107.0" y1="185.3" x2="-115.5" y2="200.1" stroke="#2B2118" stroke-width="1.8"/><line x1="-125.6" y1="179.4" x2="-132.5" y2="189.2" stroke="#2B2118" stroke-width="1"/><line x1="-140.8" y1="167.8" x2="-148.5" y2="177.0" stroke="#2B2118" stroke-width="1"/><line x1="-147.1" y1="147.1" x2="-163.3" y2="163.3" stroke="#2B2118" stroke-width="3"/><line x1="-167.8" y1="140.8" x2="-177.0" y2="148.5" stroke="#2B2118" stroke-width="1"/><line x1="-179.4" y1="125.6" x2="-189.2" y2="132.5" stroke="#2B2118" stroke-width="1"/><line x1="-185.3" y1="107.0" x2="-200.1" y2="115.5" stroke="#2B2118" stroke-width="1.8"/><line x1="-198.5" y1="92.6" x2="-209.4" y2="97.6" stroke="#2B2118" stroke-width="1"/><line x1="-205.8" y1="74.9" x2="-217.1" y2="79.0" stroke="#2B2118" stroke-width="1"/><line x1="-206.7" y1="55.4" x2="-223.1" y2="59.8" stroke="#2B2118" stroke-width="1.8"/><line x1="-215.7" y1="38.0" x2="-227.5" y2="40.1" stroke="#2B2118" stroke-width="1"/><line x1="-218.2" y1="19.1" x2="-230.1" y2="20.1" stroke="#2B2118" stroke-width="1"/><line x1="-208.0" y1="0.0" x2="-231.0" y2="0.0" stroke="#2B2118" stroke-width="3"/><line x1="-218.2" y1="-19.1" x2="-230.1" y2="-20.1" stroke="#2B2118" stroke-width="1"/><line x1="-215.7" y1="-38.0" x2="-227.5" y2="-40.1" stroke="#2B2118" stroke-width="1"/><line x1="-206.7" y1="-55.4" x2="-223.1" y2="-59.8" stroke="#2B2118" stroke-width="1.8"/><line x1="-205.8" y1="-74.9" x2="-217.1" y2="-79.0" stroke="#2B2118" stroke-width="1"/><line x1="-198.5" y1="-92.6" x2="-209.4" y2="-97.6" stroke="#2B2118" stroke-width="1"/><line x1="-185.3" y1="-107.0" x2="-200.1" y2="-115.5" stroke="#2B2118" stroke-width="1.8"/><line x1="-179.4" y1="-125.6" x2="-189.2" y2="-132.5" stroke="#2B2118" stroke-width="1"/><line x1="-167.8" y1="-140.8" x2="-177.0" y2="-148.5" stroke="#2B2118" stroke-width="1"/><line x1="-147.1" y1="-147.1" x2="-163.3" y2="-163.3" stroke="#2B2118" stroke-width="3"/><line x1="-140.8" y1="-167.8" x2="-148.5" y2="-177.0" stroke="#2B2118" stroke-width="1"/><line x1="-125.6" y1="-179.4" x2="-132.5" y2="-189.2" stroke="#2B2118" stroke-width="1"/><line x1="-107.0" y1="-185.3" x2="-115.5" y2="-200.1" stroke="#2B2118" stroke-width="1.8"/><line x1="-92.6" y1="-198.5" x2="-97.6" y2="-209.4" stroke="#2B2118" stroke-width="1"/><line x1="-74.9" y1="-205.8" x2="-79.0" y2="-217.1" stroke="#2B2118" stroke-width="1"/><line x1="-55.4" y1="-206.7" x2="-59.8" y2="-223.1" stroke="#2B2118" stroke-width="1.8"/><line x1="-38.0" y1="-215.7" x2="-40.1" y2="-227.5" stroke="#2B2118" stroke-width="1"/><line x1="-19.1" y1="-218.2" x2="-20.1" y2="-230.1" stroke="#2B2118" stroke-width="1"/><line x1="0" y1="0" x2="0.0" y2="-208.0" stroke="#2B2118" stroke-width="1" opacity=".28"/><line x1="0" y1="0" x2="79.6" y2="-192.2" stroke="#2B2118" stroke-width="1" opacity=".28"/><line x1="0" y1="0" x2="147.1" y2="-147.1" stroke="#2B2118" stroke-width="1" opacity=".28"/><line x1="0" y1="0" x2="192.2" y2="-79.6" stroke="#2B2118" stroke-width="1" opacity=".28"/><line x1="0" y1="0" x2="208.0" y2="-0.0" stroke="#2B2118" stroke-width="1" opacity=".28"/><line x1="0" y1="0" x2="192.2" y2="79.6" stroke="#2B2118" stroke-width="1" opacity=".28"/><line x1="0" y1="0" x2="147.1" y2="147.1" stroke="#2B2118" stroke-width="1" opacity=".28"/><line x1="0" y1="0" x2="79.6" y2="192.2" stroke="#2B2118" stroke-width="1" opacity=".28"/><line x1="0" y1="0" x2="0.0" y2="208.0" stroke="#2B2118" stroke-width="1" opacity=".28"/><line x1="0" y1="0" x2="-79.6" y2="192.2" stroke="#2B2118" stroke-width="1" opacity=".28"/><line x1="0" y1="0" x2="-147.1" y2="147.1" stroke="#2B2118" stroke-width="1" opacity=".28"/><line x1="0" y1="0" x2="-192.2" y2="79.6" stroke="#2B2118" stroke-width="1" opacity=".28"/><line x1="0" y1="0" x2="-208.0" y2="0.0" stroke="#2B2118" stroke-width="1" opacity=".28"/><line x1="0" y1="0" x2="-192.2" y2="-79.6" stroke="#2B2118" stroke-width="1" opacity=".28"/><line x1="0" y1="0" x2="-147.1" y2="-147.1" stroke="#2B2118" stroke-width="1" opacity=".28"/><line x1="0" y1="0" x2="-79.6" y2="-192.2" stroke="#2B2118" stroke-width="1" opacity=".28"/><circle r="150" fill="none" stroke="#2B2118" stroke-width="1" opacity=".35"/><circle r="60" fill="none" stroke="#2B2118" stroke-width="1" opacity=".5"/><polygon points="45.2,-109.0 0.0,0.0 -4.9,-11.8" fill="#2B2118" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="45.2,-109.0 0.0,0.0 11.8,-4.9" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="109.0,-45.2 0.0,0.0 4.9,-11.8" fill="#2B2118" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="109.0,-45.2 0.0,0.0 11.8,4.9" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="109.0,45.2 0.0,0.0 11.8,-4.9" fill="#2B2118" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="109.0,45.2 0.0,0.0 4.9,11.8" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="45.2,109.0 0.0,0.0 11.8,4.9" fill="#2B2118" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="45.2,109.0 0.0,0.0 -4.9,11.8" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="-45.2,109.0 0.0,0.0 4.9,11.8" fill="#2B2118" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="-45.2,109.0 0.0,0.0 -11.8,4.9" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="-109.0,45.2 0.0,0.0 -4.9,11.8" fill="#2B2118" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="-109.0,45.2 0.0,0.0 -11.8,-4.9" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="-109.0,-45.2 0.0,0.0 -11.8,4.9" fill="#2B2118" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="-109.0,-45.2 0.0,0.0 -4.9,-11.8" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="-45.2,-109.0 0.0,0.0 -11.8,-4.9" fill="#2B2118" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="-45.2,-109.0 0.0,0.0 4.9,-11.8" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="106.1,-106.1 0.0,0.0 -0.0,-26.9" fill="#2B2118" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="106.1,-106.1 0.0,0.0 26.9,-0.0" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="106.1,106.1 0.0,0.0 26.9,-0.0" fill="#2B2118" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="106.1,106.1 0.0,0.0 0.0,26.9" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="-106.1,106.1 0.0,0.0 0.0,26.9" fill="#2B2118" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="-106.1,106.1 0.0,0.0 -26.9,0.0" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="-106.1,-106.1 0.0,0.0 -26.9,0.0" fill="#2B2118" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="-106.1,-106.1 0.0,0.0 -0.0,-26.9" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="0.0,-196.0 0.0,0.0 -27.0,-27.0" fill="#A3392A" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="0.0,-196.0 0.0,0.0 27.0,-27.0" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="196.0,-0.0 0.0,0.0 27.0,-27.0" fill="#2B2118" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="196.0,-0.0 0.0,0.0 27.0,27.0" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="0.0,196.0 0.0,0.0 27.0,27.0" fill="#2B2118" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="0.0,196.0 0.0,0.0 -27.0,27.0" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="-196.0,0.0 0.0,0.0 -27.0,27.0" fill="#2B2118" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><polygon points="-196.0,0.0 0.0,0.0 -27.0,-27.0" fill="#F8F2E3" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"/><circle r="17" fill="#F8F2E3" stroke="#2B2118" stroke-width="2.5"/><circle r="6.5" fill="#A3392A"/><g fill="#A3392A" stroke="#2B2118" stroke-width="1.5" stroke-linejoin="round"><path d="M0 -300 C17 -280 17 -262 0 -246 C-17 -262 -17 -280 0 -300Z"/><path d="M-5 -252 C-34 -278 -58 -256 -44 -238 C-35 -228 -20 -234 -9 -245Z"/><path d="M5 -252 C34 -278 58 -256 44 -238 C35 -228 20 -234 9 -245Z"/><rect x="-22" y="-250" width="44" height="8" rx="2" fill="#2B2118"/></g><text x="272" y="0" text-anchor="middle" dominant-baseline="central" font-family="Baskerville, Georgia, serif" font-style="italic" font-size="46" fill="#2B2118">E</text><text x="0" y="272" text-anchor="middle" dominant-baseline="central" font-family="Baskerville, Georgia, serif" font-style="italic" font-size="46" fill="#2B2118">S</text><text x="-272" y="0" text-anchor="middle" dominant-baseline="central" font-family="Baskerville, Georgia, serif" font-style="italic" font-size="46" fill="#2B2118">W</text></svg>
+  <div class="names">Biruktayit Habtegiorgis · Gabriel Koomson · Ralston Raphael
+    <span>Advisor: Prof. Ken Kousen · Co-sponsor: Danny Briere, Elting Center · History: Prof. Sarah Bilston</span></div>
+</section>
+
+<!-- 2 WHAT IS -->
+<section class="slide" data-owner="Biruktayit">
+  <div class="cover"></div><div class="pg">what is</div>
+  <div class="body">
+    <h2>Years of careful work sit in a map almost nobody can walk through</h2>
+    <div class="cols">
+      <div class="col st" data-s="1"><div class="n">1887–95</div><h3>Street directories</h3><p>Victorian yellow pages that list who lived and traded where. Today they are scanned PDFs.</p></div>
+      <div class="col st" data-s="2"><div class="n">1893–96</div><h3>Hand-placed locations</h3><p>Homes and shops matched one by one onto the Ordnance Survey map in ArcGIS.</p></div>
+      <div class="col st" data-s="3"><div class="n">2022–23</div><h3>Student layers</h3><p>Premises and owners added to the map by students, never published in the StoryMap.</p></div>
+    </div>
+    <div class="foot st" data-s="4">and all of it sits behind one login</div>
+  </div>
+</section>
+
+<!-- 3 WHAT COULD BE -->
+<section class="slide" data-owner="Biruktayit">
+  <div class="cover"></div><div class="pg">what could be</div>
+  <div class="body">
+    <h2>Put on a headset and stand on a street from the 1890s</h2>
+    <p class="sub">Every door has a name, a trade, and a source you can check.</p>
+    <svg class="terrace" viewBox="0 0 1580 500" aria-label="Illustration of a terrace of Victorian shops">
+      <rect x="0" y="470" width="1580" height="6" fill="#BFAE8A"/>
+      <g>
+        <rect x="30"   y="240" width="280" height="230" fill="#a8503a"/><polygon points="16,240 170,150 324,240" fill="#7c3a2b"/>
+        <rect x="330"  y="225" width="280" height="245" fill="#bd6a50"/><polygon points="316,225 470,135 624,225" fill="#7c3a2b"/>
+        <rect x="630"  y="250" width="280" height="220" fill="#a8503a"/><polygon points="616,250 770,160 924,250" fill="#7c3a2b"/>
+        <rect x="930"  y="228" width="280" height="242" fill="#bd6a50"/><polygon points="916,228 1070,138 1224,228" fill="#7c3a2b"/>
+        <rect x="1230" y="245" width="320" height="225" fill="#a8503a"/><polygon points="1216,245 1390,150 1564,245" fill="#7c3a2b"/>
+      </g>
+      <g fill="#2B2118">
+        <rect x="55"   y="350" width="120" height="120"/><rect x="205" y="330" width="62" height="140"/>
+        <rect x="355"  y="345" width="120" height="125"/><rect x="505" y="330" width="62" height="140"/>
+        <rect x="655"  y="355" width="120" height="115"/><rect x="805" y="335" width="62" height="135"/>
+        <rect x="955"  y="345" width="120" height="125"/><rect x="1105" y="330" width="62" height="140"/>
+        <rect x="1260" y="350" width="120" height="120"/><rect x="1415" y="330" width="62" height="140"/>
+      </g>
+      <g class="st" data-s="1"><line x1="236" y1="60" x2="236" y2="326" stroke="#A3392A" stroke-width="4"/><circle cx="236" cy="330" r="9" fill="#A3392A"/><text x="236" y="46" text-anchor="middle" font-family="Baskerville, Georgia, serif" font-style="italic" font-weight="400" font-size="50" fill="#A3392A">name</text></g>
+      <g class="st" data-s="2"><line x1="836" y1="60" x2="836" y2="331" stroke="#A3392A" stroke-width="4"/><circle cx="836" cy="335" r="9" fill="#A3392A"/><text x="836" y="46" text-anchor="middle" font-family="Baskerville, Georgia, serif" font-style="italic" font-weight="400" font-size="50" fill="#A3392A">trade</text></g>
+      <g class="st" data-s="3"><line x1="1446" y1="60" x2="1446" y2="326" stroke="#A3392A" stroke-width="4"/><circle cx="1446" cy="330" r="9" fill="#A3392A"/><text x="1446" y="46" text-anchor="middle" font-family="Baskerville, Georgia, serif" font-style="italic" font-weight="400" font-size="50" fill="#A3392A">source page</text></g>
+    </svg>
+    <div class="mono" style="position:absolute;right:0;bottom:-40px;color:var(--faint);font-size:20px">Illustration, not project data</div>
+  </div>
+</section>
+
+<!-- 4 THE PLAN -->
+<section class="slide" data-owner="Gabriel">
+  <div class="cover"></div><div class="pg">the plan</div>
+  <div class="body">
+    <h2>From scanned directory to walkable street</h2>
+    <div class="pipe">
+      <div class="pc st" data-s="1"><div class="n">1</div><h3>Scan</h3><p>Directories, 1887 to 95</p></div>
+      <div class="arr">›</div>
+      <div class="pc st" data-s="2"><div class="n">2</div><h3>Extract</h3><p>AI proposes records: name, address, trade, page</p></div>
+      <div class="arr">›</div>
+      <div class="pc people st" data-s="3"><div class="n">3</div><h3>Check</h3><p>People review every uncertain entry</p><div class="tag">Biruk + Gabe</div></div>
+      <div class="arr">›</div>
+      <div class="pc st" data-s="4"><div class="n">4</div><h3>Map</h3><p>Records join the locations already in ArcGIS</p></div>
+      <div class="arr">›</div>
+      <div class="pc mine st" data-s="5"><div class="n">5</div><h3>Walk</h3><p>Blender, Unity, and a Quest 3 headset</p><div class="tag">Ralston's piece</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 MY PIECE -->
+<section class="slide" data-owner="Ralston">
+  <div class="cover"></div><div class="pg">my piece</div>
+  <div class="body">
+    <h2>One London building, from map to headset</h2>
+    <div class="two">
+      <ul class="lst">
+        <li class="st" data-s="1"><i>1</i>Choose one London building with strong sources</li>
+        <li class="st" data-s="2"><i>2</i>Build a gray-box first pass from its map footprint</li>
+        <li class="st" data-s="3"><i>3</i>Add Victorian detail from photos and records</li>
+        <li class="st" data-s="4"><i>4</i>Check the model in Unity and the Quest 3</li>
+      </ul>
+      <div class="chain">
+        <div class="cn st" data-s="1">Map footprint</div><div class="cd st" data-s="1"></div>
+        <div class="cn st" data-s="1">Blender</div><div class="cd st" data-s="1"></div>
+        <div class="cn st" data-s="1">glTF or FBX file</div><div class="cd st" data-s="1"></div>
+        <div class="cn st" data-s="1">Unity</div><div class="cd st" data-s="1"></div>
+        <div class="cn hot st" data-s="1">Quest 3 headset</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 THE BUILD LOOP -->
+<section class="slide" data-owner="Ralston">
+  <div class="cover"></div><div class="pg">the loop</div>
+  <div class="body">
+    <h2>Claude builds, a second model judges</h2>
+    <div class="legend"><span><i style="background:var(--warn-bg);border-color:var(--warn)"></i>real-world data</span><span><i style="background:var(--blue-bg);border-color:var(--blue)"></i>AI</span><span><i style="background:var(--good-bg);border-color:var(--good)"></i>tools and scripts</span><span><i style="background:var(--pen-bg);border-color:var(--pen);border-style:dashed"></i>me</span></div>
+    <svg id="loop" viewBox="0 0 1580 700" aria-label="Build loop diagram">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2B2118"/></marker>
+        <marker id="ahr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#A3392A"/></marker>
+      </defs>
+      <!-- row 1 -->
+      <g class="k-data st" data-s="1"><rect x="0" y="30" width="330" height="150" rx="4"/><text class="t1" x="24" y="76">1. References</text><text class="t2" x="24" y="110">photos + real size</text><text class="t3" x="24" y="146">footprint, height</text></g>
+      <path class="edge st" data-s="2" d="M332 105 H414" marker-end="url(#ah)"/>
+      <g class="k-ai st" data-s="2"><rect x="417" y="30" width="330" height="150" rx="4"/><text class="t1" x="441" y="76">2. Build</text><text class="t2" x="441" y="110">Claude Code drives Blender</text><text class="t3" x="441" y="146">execute_blender_code</text></g>
+      <path class="edge st" data-s="3" d="M749 105 H830" marker-end="url(#ah)"/>
+      <g class="k-code st" data-s="3"><rect x="833" y="30" width="330" height="150" rx="4"/><text class="t1" x="857" y="76">3. Render</text><text class="t2" x="857" y="110">4 angles, same light</text><text class="t3" x="857" y="146">render_viewport_to_path</text></g>
+      <path class="edge st" data-s="4" d="M1165 105 H1246" marker-end="url(#ah)"/>
+      <g class="k-ai st" data-s="4"><rect x="1250" y="30" width="330" height="150" rx="4"/><text class="t1" x="1274" y="76">4. Judge</text><text class="t2" x="1274" y="110">second AI model</text><text class="t3" x="1274" y="146">OpenRouter · size audit</text></g>
+      <!-- loop back -->
+      <g class="st" data-s="5"><path class="loopedge" d="M1380 184 C1380 330 612 330 612 190" marker-end="url(#ahr)"/><text class="note" x="996" y="372" text-anchor="middle">not good enough: fix list, rebuild</text></g>
+      <!-- row 2 -->
+      <g class="st" data-s="6"><path class="edge" d="M1495 182 V414" marker-end="url(#ah)"/><text class="note" x="1510" y="320" font-size="30">good enough</text></g>
+      <g class="k-me st" data-s="6"><rect x="1250" y="420" width="330" height="150" rx="4"/><text class="t1" x="1274" y="466">5. I check it</text><text class="t2" x="1274" y="500">I approve every building</text><text class="t3" x="1274" y="536">I stay in the loop</text></g>
+      <path class="edge st" data-s="7" d="M1248 495 H1167" marker-end="url(#ah)"/>
+      <g class="k-code st" data-s="7"><rect x="833" y="420" width="330" height="150" rx="4"/><text class="t1" x="857" y="466">6. Export</text><text class="t2" x="857" y="500">FBX or glTF, size in metres</text><text class="t3" x="857" y="536">one manifest per kit</text></g>
+      <path class="edge st" data-s="7" d="M831 495 H751" marker-end="url(#ah)"/>
+      <g class="k-ai st" data-s="7"><rect x="417" y="420" width="330" height="150" rx="4"/><text class="t1" x="441" y="466">7. Unity to Quest 3</text><text class="t2" x="441" y="500">Meta XR SDK, headset test</text><text class="t3" x="441" y="536">walk up to it</text></g>
+      <g class="k-off st" data-s="7"><rect x="0" y="420" width="330" height="150" rx="4"/><text class="t2" x="24" y="466" style="font-weight:600;fill:#2B2118">Stop rules</text><text class="t2" x="24" y="500">score stops improving,</text><text class="t2" x="24" y="528">5 rounds, or spend cap</text></g>
+    </svg>
+  </div>
+</section>
+
+<!-- 7 BEFORE / AFTER -->
+<section class="slide" data-owner="Ralston">
+  <div class="cover"></div><div class="pg">proof</div>
+  <div class="body">
+    <h2>I have run this loop before, on a Roblox gate</h2>
+    <div class="frames">
+      <div>
+        <div class="lab st" data-s="1">BEFORE · AI-GENERATED MESH</div>
+        <div class="frame st fade" data-s="1"><img src="img/gate_before_ingame.jpg" alt="In-game view of the original AI-generated stone arch"></div>
+        <div class="cap st" data-s="1">one slab, one blurry texture</div>
+      </div>
+      <div>
+        <div class="lab st" data-s="2">AFTER · BUILT IN BLENDER</div>
+        <div class="frame st fade" data-s="2"><img src="img/gate_after_ingame.jpg" alt="In-game view of the rebuilt Blender arch with stone courses and glowing inlays"></div>
+        <div class="cap st" data-s="2">stone courses, a real arch, glowing inlays</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 CLAY / BAKED -->
+<section class="slide" data-owner="Ralston">
+  <div class="cover"></div><div class="pg">passes</div>
+  <div class="body">
+    <h2>Clay first, then baked detail</h2>
+    <div class="frames">
+      <div>
+        <div class="lab st" data-s="1">PASS 1 · CLAY</div>
+        <div class="frame st fade" data-s="1">
+          <img src="img/clay2_far.jpg" alt="Clay pass render of a stone arch gate">
+          <img class="st fade pier" data-s="3" src="img/clay2_pier.jpg" alt="Clay pass close-up of the gate pier">
+        </div>
+        <div class="cap st" data-s="1">right shapes, flat surface</div>
+      </div>
+      <div>
+        <div class="lab st" data-s="2">PASS 2 · BAKED</div>
+        <div class="frame st fade" data-s="2">
+          <img src="img/baked2_far.jpg" alt="Baked pass render of the same arch gate">
+          <svg viewBox="0 0 1280 720"><ellipse class="draw" data-s="2" pathLength="1" cx="925" cy="345" rx="100" ry="170"/></svg>
+          <img class="st fade pier" data-s="3" src="img/baked2_pier.jpg" alt="Baked close-up of the gate pier">
+          <svg class="pier" viewBox="0 0 1280 720"><ellipse class="draw" data-s="3" pathLength="1" cx="390" cy="540" rx="150" ry="130"/></svg>
+        </div>
+        <div class="cap st" data-s="2">same shapes, with stone texture and wear</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 TOOLS -->
+<section class="slide" data-owner="Ralston">
+  <div class="cover"></div><div class="pg">tools</div>
+  <div class="body">
+    <h2>The tools I will use</h2>
+    <div class="grid">
+      <div class="tc st" data-s="1"><h3><span class="dot" style="background:var(--blue)"></span>Claude Code + Blender MCP</h3><p>Builds in Blender, renders, and applies the fixes.</p><div class="m">AI</div></div>
+      <div class="tc st" data-s="2"><h3><span class="dot" style="background:var(--good)"></span>My Blender skills and scripts</h3><p>Export, LOD, baking, and size and triangle checks, reused from my Roblox art work.</p><div class="m">tools and scripts</div></div>
+      <div class="tc st" data-s="3"><h3><span class="dot" style="background:var(--blue)"></span>A second AI model</h3><p>Judges each render against the reference. Also makes textures I cannot find.</p><div class="m">AI, via OpenRouter</div></div>
+      <div class="tc st" data-s="4"><h3><span class="dot" style="background:var(--warn)"></span>Free texture libraries</h3><p>ambientCG and Poly Haven for brick, slate and roof tiles. I check each license.</p><div class="m">real-world data</div></div>
+      <div class="tc st" data-s="5"><h3><span class="dot" style="background:var(--good)"></span>Unity 6 + Meta XR SDK</h3><p>Gets the model into the Quest 3 so I can stand in front of it.</p><div class="m">tools and scripts</div></div>
+      <div class="tc st" data-s="6"><h3><span class="dot" style="background:var(--warn)"></span>QGIS + ArcGIS</h3><p>Georeferenced maps and building footprints. Biruk and Gabe own this side.</p><div class="m">real-world data</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 TRUST -->
+<section class="slide" data-owner="Gabriel">
+  <div class="cover"></div><div class="pg">trust</div>
+  <div class="body">
+    <h2>Biruk and Gabe check what the AI proposes</h2>
+    <div class="two" style="grid-template-columns:1fr 620px">
+      <div>
+        <ul class="lst">
+          <li class="st" data-s="1"><i>1</i>Every record keeps its source page</li>
+          <li class="st" data-s="2"><i>2</i>Every record carries a confidence note</li>
+          <li class="st" data-s="3"><i>3</i>Anything uncertain goes to a person</li>
+        </ul>
+        <p class="sub st" data-s="4" style="font-size:34px;margin-top:10px">A first test on a sample 1839 directory gave a noisy scan that was still readable enough to work with.</p>
+      </div>
+      <div class="rec st" data-s="1">
+        <div class="f"><b>Name</b><i></i></div><div class="f"><b>Address</b><i></i></div><div class="f"><b>Trade</b><i></i></div><div class="f"><b>Source</b><i></i></div>
+        <div class="low st" data-s="3">review</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 WHERE WE ARE -->
+<section class="slide" data-owner="Gabriel">
+  <div class="cover"></div><div class="pg">status</div>
+  <div class="body">
+    <h2>First pass on one London building</h2>
+    <div class="tl">
+      <div class="w now st" data-s="1"><b>now</b><h3>Accounts</h3><p>Biruktayit had access. Ralston has an account, Gabriel is making his, then we are added to the group.</p></div>
+      <div class="w st" data-s="2"><b>next</b><h3>First pass</h3><p>One London footprint, built as a gray box and tested in Unity.</p></div>
+      <div class="w st" data-s="3"><b>then</b><h3>Add detail</h3><p>The same London building, refined using photos and historical records.</p></div>
+      <div class="w st" data-s="4"><b>Dec 16</b><h3>One building</h3><p>A building from the map data, rendered in the headset.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 ASK -->
+<section class="slide s-ask" data-owner="Biruktayit">
+  <div class="cover"></div>
+  <div class="body">
+    <p class="course">Our goal</p>
+    <div class="askline">One building from the map data, in a headset, <u>by Dec 16.<svg viewBox="0 0 600 46" preserveAspectRatio="none"><path class="draw st" data-s="1" pathLength="1" d="M4 30 C120 8 260 40 380 18 S560 30 596 14"/></svg></u></div>
+    <p class="asksub">Which London building has the best sources?</p>
+  </div>
+  <div class="names">Biruktayit Habtegiorgis · Gabriel Koomson · Ralston Raphael</div>
+</section>
+
+</div>
+<div id="ui" role="toolbar" aria-label="Slide controls">
+  <button id="bBack" title="Back (left arrow)">&lsaquo; Back</button>
+  <span id="pos" aria-live="polite"></span>
+  <button id="bNext" class="primary" title="Next (right arrow, space, or click)">Next &rsaquo;</button>
+  <i class="sep"></i>
+  <button id="bMenu" title="Jump to a slide (G)">Slides</button>
+  <button id="bFs" title="Full screen (F)">Full screen</button>
+</div>
+<div id="menu" hidden></div>
+
+
+<script>
+const deck=document.getElementById('deck'),slides=[...document.querySelectorAll('.slide')];
+const ui=document.getElementById('ui'),menu=document.getElementById('menu'),pos=document.getElementById('pos'),bFs=document.getElementById('bFs');
+let cur=0,step=0,idleTimer,barOff=false;
+const maxStep=s=>Math.max(0,...[...s.querySelectorAll('[data-s]')].map(e=>+e.dataset.s));
+const titleOf=(s,i)=>{const h=s.querySelector('h1,h2'); return h?h.textContent.trim():(s.querySelector('.askline')?'Our goal':'Slide '+(i+1))};
+function fit(){const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;const k=Math.min(w/1920,h/1080);deck.style.transform=`translate(-50%,-50%) scale(${k})`}
+function reveal(s,n){s.querySelectorAll('[data-s]').forEach(e=>e.classList.toggle('shown',+e.dataset.s<=n))}
+function label(){const m=maxStep(slides[cur]);pos.textContent=(cur+1)+' / '+slides.length+(m?'  \u00B7  '+step+'/'+m:'');menu.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('cur',i===cur))}
+function go(i,end){
+  cur=Math.max(0,Math.min(slides.length-1,i));
+  slides.forEach((s,k)=>s.classList.toggle('active',k===cur));
+  step=end?maxStep(slides[cur]):0; reveal(slides[cur],step); label();
+  try{history.replaceState(null,'','#'+(cur+1))}catch(e){}
+}
+function next(){ if(step<maxStep(slides[cur])){step++;reveal(slides[cur],step);label()} else if(cur<slides.length-1) go(cur+1,false) }
+function prev(){ if(step>0){step--;reveal(slides[cur],step);label()} else if(cur>0) go(cur-1,true) }
+function toggleFs(){ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(()=>{}) }
+function toggleMenu(force){ menu.hidden = force===undefined ? !menu.hidden : !force; if(!menu.hidden){const c=menu.querySelector('.cur'); if(c) c.scrollIntoView({block:'nearest'})} }
+function showBar(v){ ui.classList.toggle('hide',!v||barOff) }
+function onMove(e){
+  document.body.classList.remove('idle');
+  showBar(e.clientY>document.documentElement.clientHeight-130||!menu.hidden||ui.matches(':hover'));
+  clearTimeout(idleTimer);
+  idleTimer=setTimeout(()=>{document.body.classList.add('idle'); if(menu.hidden&&!ui.matches(':hover')) showBar(false)},1500);
+}
+
+slides.forEach((s,i)=>{const b=document.createElement('button');b.innerHTML='<b>'+(i+1)+'</b><span>'+titleOf(s,i)+'</span>';b.onclick=()=>{go(i,false);toggleMenu(false);showBar(false)};menu.appendChild(b)});
+document.getElementById('bBack').onclick=prev; document.getElementById('bNext').onclick=next;
+document.getElementById('bMenu').onclick=()=>toggleMenu(); bFs.onclick=toggleFs;
+document.addEventListener('fullscreenchange',()=>{bFs.textContent=document.fullscreenElement?'Exit full screen':'Full screen';fit();setTimeout(fit,150);setTimeout(fit,500)});
+addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey) return;
+  if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home')go(0,false); else if(e.key==='End')go(slides.length-1,true);
+  else if(e.key==='f'||e.key==='F'){e.preventDefault();toggleFs()}
+  else if(e.key==='g'||e.key==='G'){e.preventDefault();toggleMenu();showBar(!menu.hidden)}
+  else if(e.key==='h'||e.key==='H'){e.preventDefault();barOff=!barOff;showBar(false);if(barOff)toggleMenu(false)}
+  else if(e.key==='Escape'&&!menu.hidden){toggleMenu(false);showBar(false)}
+});
+deck.addEventListener('click',e=>{ if(!menu.hidden){toggleMenu(false);showBar(false);return} if(e.clientX>innerWidth*0.3) next(); else prev() });
+addEventListener('mousemove',onMove);
+addEventListener('resize',fit); new ResizeObserver(fit).observe(document.documentElement); fit();
+showBar(true); setTimeout(()=>{ if(menu.hidden&&!ui.matches(':hover')) showBar(false) },2500);
+go((parseInt(location.hash.slice(1))||1)-1,false);
+</script>
+</body>
+</html>
